@@ -139,6 +139,13 @@ namespace Nox.CCK.Scripting.Converters {
                     UnityEngine.Quaternion.AngleAxis(
                         args.Length > 0 ? args[0].ToFloat() : 0f,
                         args.Length > 1 ? (Vector3)ctx.FromScript(args[1], typeof(Vector3)) : UnityEngine.Vector3.up))
+				.AddStaticMethod("multiply", (ctx, args) =>
+                    (args.Length > 0
+						? (Quaternion)ctx.FromScript(args[0], typeof(Quaternion))
+						: UnityEngine.Quaternion.identity)
+					* (args.Length > 1
+						? (Quaternion)ctx.FromScript(args[1], typeof(Quaternion))
+						: UnityEngine.Quaternion.identity))
 				.SetDefault(UnityEngine.Quaternion.identity)
 				.Build();
 
