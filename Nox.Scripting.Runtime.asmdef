@@ -4,8 +4,7 @@
     "references": [
         "Nox.CCK",
         "Nox.Scripting",
-        "Nox.CCK.Scripting"
-    ],
+        "Nox.CCK.Scripting"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
