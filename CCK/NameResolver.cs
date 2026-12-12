@@ -6,7 +6,7 @@ namespace Nox.CCK.Scripting {
 	/// This interface is used by the scripting backend to look up variables when executing scripts.
 	/// </summary>
 	public class NameResolver : INameResolver {
-		public const string DefaultStyle = "snake_case";
+		public const string DEFAULT_STYLE = snake_case_style;
 
 		public const string camelCaseStyle = "camelCase";
 		public const string PascalCaseStyle = "PascalCase";
@@ -19,23 +19,45 @@ namespace Nox.CCK.Scripting {
 
 		public string Name { get; }
 
+		private string _camelCase;
+		private string _pascalCase;
+		private string _snakeCase;
+		private string _upperSnakeCase;
+
 		public string Resolve(string style)
 			=> style switch {
-				camelCaseStyle   => ToCamelCase(Name),
-				PascalCaseStyle  => ToPascalCase(Name),
-				snake_case_style => ToSnakeCase(Name),
-				UPPER_SNAKE_CASE => ToUpperSnakeCase(Name),
-				_                => Resolve(DefaultStyle)
+				camelCaseStyle   => _camelCase ??= ToCamelCase(Name),
+				PascalCaseStyle  => _pascalCase ??= ToPascalCase(Name),
+				snake_case_style => _snakeCase ??= ToSnakeCase(Name),
+				UPPER_SNAKE_CASE => _upperSnakeCase ??= ToUpperSnakeCase(Name),
+				_                => Resolve(DEFAULT_STYLE)
 			};
 
-		private static string ToCamelCase(string name)
-			=> char.ToLowerInvariant(name[0]) + name[1..];
+		private static string ToCamelCase(string name) {
+			if (string.IsNullOrEmpty(name) || char.IsLower(name[0]))
+				return name;
 
-		private static string ToPascalCase(string name)
-			=> char.ToUpperInvariant(name[0]) + name[1..];
+			return char.ToLowerInvariant(name[0]) + name.Substring(1);
+		}
 
-		private static string ToSnakeCase(string name)
-			=> name.ToLowerInvariant().Replace(" ", "_");
+		private static string ToPascalCase(string name) {
+			if (string.IsNullOrEmpty(name) || char.IsUpper(name[0]))
+				return name;
+
+			return char.ToUpperInvariant(name[0]) + name.Substring(1);
+		}
+
+		private static string ToSnakeCase(string name) {
+			if (string.IsNullOrEmpty(name))
+				return name;
+
+			var spaced = name.IndexOf(' ') >= 0 ? name.Replace(' ', '_') : name;
+			for (var i = 0; i < spaced.Length; i++)
+				if (char.IsUpper(spaced[i]))
+					return spaced.ToLowerInvariant();
+
+			return spaced;
+		}
 
 		private static string ToUpperSnakeCase(string name)
 			=> ToSnakeCase(name).ToUpperInvariant();
@@ -47,7 +69,7 @@ namespace Nox.CCK.Scripting {
 			=> new(name);
 
 		public bool Equals(INameResolver other)
-			=> other != null && Resolve(DefaultStyle) == other.Resolve(DefaultStyle);
+			=> other != null && Resolve(DEFAULT_STYLE) == other.Resolve(DEFAULT_STYLE);
 
 		public override string ToString()
 			=> Name;
