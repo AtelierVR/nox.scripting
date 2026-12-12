@@ -60,7 +60,7 @@ namespace Nox.CCK.Scripting.Modules {
 				.AddMethod("setTimeout", (ctx, args) => {
 					var callback = ExtractCallback(args);
 					if (callback == null) {
-						Logger.LogWarning($"setTimeout requires a function as its first argument ({string.Join(", ", args.Select(a => a.GetType().FullName))}).", tag: nameof(SchedulerModule));
+						Logger.LogWarning($"setTimeout requires a function as its first argument ({string.Join(", ", args.Select(a => a?.GetType().FullName ?? "null"))}).", tag: nameof(SchedulerModule));
 						return -1;
 					}
 					var ms    = ToMillis(args, 1);
@@ -72,7 +72,7 @@ namespace Nox.CCK.Scripting.Modules {
 				.AddMethod("setInterval", (ctx, args) => {
 					var callback = ExtractCallback(args);
 					if (callback == null) {
-						Logger.LogWarning($"setInterval requires a function as its first argument ({string.Join(", ", args.Select(a => a.GetType().FullName))}).", tag: nameof(SchedulerModule));
+						Logger.LogWarning($"setInterval requires a function as its first argument ({string.Join(", ", args.Select(a => a?.GetType().FullName ?? "null"))}).", tag: nameof(SchedulerModule));
 						return -1;
 					}
 					var ms    = Math.Max(1, ToMillis(args, 1));
