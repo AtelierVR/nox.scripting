@@ -94,22 +94,46 @@ namespace Nox.Scripting.Runtime {
 					return cached;
 			}
 
-			var matches = _converters
-				.Where(c => c.HandledType.IsAssignableFrom(type))
-				.OrderByDescending(c => Specificity(c.HandledType))
-				.ToArray();
+			var single  = null as IScriptingTypeConverter;
+			var best    = -1;
+			var matches = null as List<IScriptingTypeConverter>;
+			for (var i = 0; i < _converters.Count; i++) {
+				var converter = _converters[i];
+				var handled   = converter.HandledType;
+				if (handled == null || !handled.IsAssignableFrom(type))
+					continue;
 
-			if (matches.Length == 0)
+				var score = Specificity(handled);
+				if (single == null) {
+					single = converter;
+					best   = score;
+					continue;
+				}
+
+				matches ??= new List<IScriptingTypeConverter> { single };
+				matches.Add(converter);
+				if (score > best) {
+					best = score;
+					single = converter;
+				}
+			}
+
+			if (single == null)
 				return null;
 
-			var resolved = matches.Length == 1
-				? matches[0]
-				: new MergedConverter(matches);
+			var resolved = matches == null
+				? single
+				: new MergedConverter(OrderBySpecificity(matches));
 
 			lock (_lock)
 				_resolved[type] = resolved;
 
 			return resolved;
+		}
+
+		private static List<IScriptingTypeConverter> OrderBySpecificity(List<IScriptingTypeConverter> converters) {
+			converters.Sort((a, b) => Specificity(b.HandledType).CompareTo(Specificity(a.HandledType)));
+			return converters;
 		}
 
 		/// <summary>
