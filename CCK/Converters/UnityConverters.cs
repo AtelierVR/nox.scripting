@@ -108,6 +108,33 @@ namespace Nox.CCK.Scripting.Converters {
 				.SetDefault(UnityEngine.Vector4.zero)
 				.Build();
 
+		private static bool IsFinite(Quaternion value)
+			=> !float.IsNaN(value.x) && !float.IsNaN(value.y) && !float.IsNaN(value.z) && !float.IsNaN(value.w)
+			   && !float.IsInfinity(value.x) && !float.IsInfinity(value.y) && !float.IsInfinity(value.z) && !float.IsInfinity(value.w);
+
+		private static float Finite(object[] args, int index, float fallback) {
+			if (args == null || index >= args.Length || args[index] == null)
+				return fallback;
+
+			var value = args[index].ToFloat();
+			return float.IsNaN(value) || float.IsInfinity(value) ? fallback : value;
+		}
+
+		private static Quaternion Sanitize(Quaternion value) {
+			if (!IsFinite(value))
+				return UnityEngine.Quaternion.identity;
+
+			var magnitude = value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w;
+			if (magnitude < 1e-8f)
+				return UnityEngine.Quaternion.identity;
+
+			if (Mathf.Approximately(magnitude, 1f))
+				return value;
+
+			magnitude = Mathf.Sqrt(magnitude);
+			return new Quaternion(value.x / magnitude, value.y / magnitude, value.z / magnitude, value.w / magnitude);
+		}
+
 		// ── Quaternion ────────────────────────────────────────────────────
 
 		public static readonly IScriptingTypeConverter Quaternion =
@@ -116,35 +143,35 @@ namespace Nox.CCK.Scripting.Converters {
 				.AddProperty("y", v => v.y, flags: ScriptingTypePropertyFlags.InspectGetter)
 				.AddProperty("z", v => v.z, flags: ScriptingTypePropertyFlags.InspectGetter)
 				.AddProperty("w", v => v.w, flags: ScriptingTypePropertyFlags.InspectGetter)
-				.AddProperty("eulerAngles", v => v.eulerAngles) // returns Vector3 — not safe
-				.AddProperty("normalized", v => v.normalized) // returns Quaternion — not safe
+				.AddProperty("eulerAngles", v => Sanitize(v).eulerAngles)
+				.AddProperty("normalized", v => Sanitize(v))
 				.AddMethod("toString", v => v.ToString())
-				.SetConstructor((_, args) => new Quaternion(
-					args.Length > 0 && args[0] != null ? args[0].ToFloat() : 0f,
-					args.Length > 1 && args[1] != null ? args[1].ToFloat() : 0f,
-					args.Length > 2 && args[2] != null ? args[2].ToFloat() : 0f,
-					args.Length > 3 && args[3] != null ? args[3].ToFloat() : 1f))
+				.SetConstructor((_, args) => Sanitize(new Quaternion(
+					Finite(args, 0, 0f),
+					Finite(args, 1, 0f),
+					Finite(args, 2, 0f),
+					Finite(args, 3, 1f))))
 				.AddStaticValue("identity", () => UnityEngine.Quaternion.identity)
 				.AddStaticMethod("euler", (_, args) =>
                     UnityEngine.Quaternion.Euler(
-                        args.Length > 0 ? args[0].ToFloat() : 0f,
-                        args.Length > 1 ? args[1].ToFloat() : 0f,
-                        args.Length > 2 ? args[2].ToFloat() : 0f))
+                        Finite(args, 0, 0f),
+                        Finite(args, 1, 0f),
+                        Finite(args, 2, 0f)))
 				.AddStaticMethod("lerp", (ctx, args) =>
                     UnityEngine.Quaternion.Lerp(
-                        args.Length > 0 ? (Quaternion)ctx.FromScript(args[0], typeof(Quaternion)) : UnityEngine.Quaternion.identity,
-                        args.Length > 1 ? (Quaternion)ctx.FromScript(args[1], typeof(Quaternion)) : UnityEngine.Quaternion.identity,
-                        args.Length > 2 ? args[2].ToFloat() : 0f))
+                        args.Length > 0 ? Sanitize((Quaternion)ctx.FromScript(args[0], typeof(Quaternion))) : UnityEngine.Quaternion.identity,
+                        args.Length > 1 ? Sanitize((Quaternion)ctx.FromScript(args[1], typeof(Quaternion))) : UnityEngine.Quaternion.identity,
+                        Finite(args, 2, 0f)))
 				.AddStaticMethod("angleAxis", (ctx, args) =>
                     UnityEngine.Quaternion.AngleAxis(
-                        args.Length > 0 ? args[0].ToFloat() : 0f,
+                        Finite(args, 0, 0f),
                         args.Length > 1 ? (Vector3)ctx.FromScript(args[1], typeof(Vector3)) : UnityEngine.Vector3.up))
 				.AddStaticMethod("multiply", (ctx, args) =>
                     (args.Length > 0
-						? (Quaternion)ctx.FromScript(args[0], typeof(Quaternion))
+						? Sanitize((Quaternion)ctx.FromScript(args[0], typeof(Quaternion)))
 						: UnityEngine.Quaternion.identity)
 					* (args.Length > 1
-						? (Quaternion)ctx.FromScript(args[1], typeof(Quaternion))
+						? Sanitize((Quaternion)ctx.FromScript(args[1], typeof(Quaternion)))
 						: UnityEngine.Quaternion.identity))
 				.SetDefault(UnityEngine.Quaternion.identity)
 				.Build();
